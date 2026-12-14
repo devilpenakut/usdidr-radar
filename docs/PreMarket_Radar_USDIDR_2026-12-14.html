@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pre-Market Intelligence Radar · USD/IDR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #080c10;
+            --surface: #0d1318;
+            --border: #1a2332;
+            --text: #e0e6ed;
+            --muted: #8a9bb0;
+            --cyan: #00f2ff;
+            --orange: #ff9f1c;
+            --red: #ff4d4d;
+            --green: #2ec4b6;
+            --font-mono: 'DM Mono', monospace;
+            --font-syne: 'Syne', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0.3;
+        }
+
+        header, main, footer { width: 100%; max-width: 1200px; margin: 0 auto; padding: 1rem; }
+
+        .radar-dot {
+            width: 10px; height: 10px;
+            background-color: var(--red);
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 10px;
+            box-shadow: 0 0 10px var(--red);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(255, 77, 77, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) { .radar-dot { animation: none; } }
+
+        h1 { font-family: var(--font-syne); font-size: 1.5rem; text-transform: uppercase; letter-spacing: -0.02em; }
+        h2 { font-family: var(--font-syne); font-size: 0.9rem; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; display: flex; align-items: center; gap: 10px; }
+        
+        .badge { padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; text-transform: uppercase; vertical-align: middle; }
+        .badge-live { background: rgba(0, 242, 255, 0.1); color: var(--cyan); border: 1px solid var(--cyan); }
+        .badge-proxy { background: rgba(255, 159, 28, 0.1); color: var(--orange); border: 1px solid var(--orange); }
+        .badge-stale { background: rgba(255, 77, 77, 0.1); color: var(--red); border: 1px solid var(--red); }
+        .badge-ai { background: #fff; color: #000; }
+
+        .grid-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .card { background: var(--surface); border: 1px solid var(--border); padding: 1.25rem; position: relative; }
+        .card-val { font-size: 1.75rem; font-weight: bold; margin: 0.5rem 0; font-family: var(--font-syne); }
+        .card-sub { font-size: 0.8rem; color: var(--muted); }
+
+        .chart-container { width: 100%; height: 400px; margin-bottom: 2rem; background: var(--surface); border: 1px solid var(--border); padding: 1rem; }
+
+        .grid-2col { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+        @media (max-width: 850px) { .grid-2col { grid-template-columns: 1fr; } }
+
+        .news-item { padding: 0.75rem 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+        .news-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+        .news-meta { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th { text-align: left; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--border); }
+        td { padding: 8px; border-bottom: 1px solid var(--border); }
+
+        .risk-bar-bg { width: 100%; height: 6px; background: #1a2332; border-radius: 3px; margin-top: 4px; overflow: hidden; }
+        .risk-bar-fill { height: 100%; border-radius: 3px; }
+
+        .macro-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+        .macro-box { background: rgba(255,255,255,0.03); padding: 10px; border: 1px solid var(--border); }
+        .macro-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+        .macro-val { font-size: 1.1rem; font-weight: bold; }
+
+        .telegram-box { background: #0088cc22; border: 1px dashed #0088cc; padding: 1.5rem; font-family: var(--font-mono); position: relative; margin-bottom: 2rem; }
+        .telegram-box::before { content: "TELEGRAM PREVIEW"; position: absolute; top: -10px; left: 10px; background: #0088cc; color: white; font-size: 10px; padding: 2px 6px; }
+
+        footer { border-top: 1px solid var(--border); color: var(--muted); font-size: 0.75rem; display: flex; justify-content: space-between; padding-top: 2rem; padding-bottom: 4rem; }
+
+        .uptrend { color: var(--cyan); }
+        .downtrend { color: var(--red); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1><span class="radar-dot"></span>Pre-Market Intelligence Radar</h1>
+            <p style="color: var(--muted); font-size: 0.85rem;">USD/IDR Analysis · Monday, 14 December 2026</p>
+        </div>
+        <div style="text-align: right;">
+            <p style="font-weight: bold;">22:08 WIB</p>
+            <p class="badge badge-live">System Active</p>
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- S2: RATE HERO -->
+    <section class="grid-hero">
+        <div class="card" style="border-left: 4px solid var(--cyan);">
+            <div class="card-sub">SPOT USD/IDR <span class="badge badge-live">● LIVE</span></div>
+            <div class="card-val" style="color: var(--cyan);">18,400.0</div>
+            <div class="card-sub" style="color: var(--cyan);">+0.141% vs Prev Close</div>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--orange);">
+            <div class="card-sub">BCA E-RATE <span class="badge badge-live">● LIVE</span></div>
+            <div class="card-val" style="font-size: 1.2rem; margin: 1.1rem 0;">B: 18,345 / J: 18,455</div>
+            <div class="card-sub">Spread: 110.0 IDR</div>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--green);">
+            <div class="card-sub">30D RANGE & AVG</div>
+            <div class="card-val" style="font-size: 1.2rem; margin: 1.1rem 0;">18,222 – 18,417</div>
+            <div class="card-sub">Average: 18,337.95</div>
+        </div>
+        <div class="card" style="border-left: 4px solid var(--red);">
+            <div class="card-sub">JISDOR & BI RATE <span class="badge badge-proxy">⚡ PROXY</span></div>
+            <div class="card-val" style="font-size: 1.2rem; margin: 1.1rem 0;">18,375 | 4.75%</div>
+            <div class="card-sub">BI Status: <span class="badge badge-stale">⚠ STALE</span></div>
+        </div>
+    </section>
+
+    <!-- S3: CHART -->
+    <section>
+        <h2>30-Day Price Action <span class="badge badge-live" style="background: var(--cyan); color: #000;">UPTREND</span></h2>
+        <div class="chart-container">
+            <canvas id="priceChart" role="img" aria-label="Grafik harga USD/IDR 30 hari menunjukkan tren kenaikan dari 18,245 ke 18,417 dengan harga saat ini di atas MA 20 hari."></canvas>
+        </div>
+    </section>
+
+    <!-- S4: NEWS & ANALYSIS -->
+    <section class="grid-2col">
+        <div class="card">
+            <h2>Market Intelligence Feed</h2>
+            <div class="news-item">
+                <div class="news-dot" style="background: #e2e2e2;"></div>
+                <div>
+                    <div class="news-meta">Livemint · 2026-12-06 <span class="badge" style="background: #333;">NEUTRAL</span></div>
+                    <p>Rupee recovery: Why India's exchange rate troubles are more than just a short-term problem.</p>
+                </div>
+            </div>
+            <div class="news-item">
+                <div class="news-dot" style="background: #e2e2e2;"></div>
+                <div>
+                    <div class="news-meta">Antaranews · 2026-12-05 <span class="badge" style="background: #333;">NEUTRAL</span></div>
+                    <p>Indonesia urges Google to fix recurring rupiah exchange rate error.</p>
+                </div>
+            </div>
+            <div class="news-item">
+                <div class="news-dot" style="background: #e2e2e2;"></div>
+                <div>
+                    <div class="news-meta">Antaranews · 2026-12-01 <span class="badge" style="background: #333;">NEUTRAL</span></div>
+                    <p>Bank Indonesia vows to intervene as rupiah nears 18,400 per US dollar.</p>
+                </div>
+            </div>
+            <div class="news-item">
+                <div class="news-dot" style="background: #e2e2e2;"></div>
+                <div>
+                    <div class="news-meta">Antaranews · 2026-11-30 <span class="badge" style="background: #333;">NEUTRAL</span></div>
+                    <p>Bank Indonesia steps up intervention as rupiah faces mounting pressure.</p>
+                </div>
+            </div>
+            <div class="news-item">
+                <div class="news-dot" style="background: #e2e2e2;"></div>
+                <div>
+                    <div class="news-meta">Jakartaglobe · 2026-11-28 <span class="badge" style="background: #333;">NEUTRAL</span></div>
+                    <p>JCI Rallies 3.73% as MSCI Reform Hopes Lift Indonesia Stocks.</p>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Factor Analysis</h2>
+            <table>
+                <thead>
+                    <tr><th>Factor</th><th>Impact</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>DXY Strength</td><td style="color: var(--red);">Bearish IDR</td></tr>
+                    <tr><td>BI Intervention</td><td style="color: var(--cyan);">Supportive</td></tr>
+                    <tr><td>Technical Trend</td><td style="color: var(--red);">Bearish IDR</td></tr>
+                    <tr><td>Market Liquidity</td><td style="color: var(--orange);">Moderate</td></tr>
+                    <tr><td>News Sentiment</td><td style="color: var(--muted);">Neutral</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 1.5rem; font-size: 0.85rem; border-left: 2px solid var(--cyan); padding-left: 10px;">
+                Rupiah berada di bawah tekanan teknikal saat mendekati level psikologis 18,400. 
+                Meskipun DXY menguat, intervensi BI yang dijanjikan menjadi penahan utama pelemahan lebih lanjut.
+            </p>
+        </div>
+    </section>
+
+    <!-- S5: AI ESTIMATION -->
+    <section class="grid-2col">
+        <div class="card">
+            <h2>Signal Intensity <span class="badge badge-ai">⚡ ESTIMASI AI</span></h2>
+            <div style="height: 200px;">
+                <canvas id="signalChart" role="img" aria-label="Bar chart intensitas sinyal pasar"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Risk Heatmap <span class="badge badge-ai">⚡ ESTIMASI AI</span></h2>
+            <div style="margin-top: 10px;">
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem;"><span>Intervention Risk</span><span>85%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width: 85%; background: var(--red);"></div></div>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem;"><span>Volatility (ATR)</span><span>15%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width: 15%; background: var(--green);"></div></div>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem;"><span>Capital Outflow</span><span>60%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width: 60%; background: var(--orange);"></div></div>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem;"><span>DXY Pressure</span><span>78%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width: 78%; background: var(--red);"></div></div>
+                </div>
+            </div>
+            <p style="font-size: 10px; color: var(--muted); margin-top: 1rem;">* Skor adalah penilaian model berdasarkan data pasar saat ini, bukan nasihat keuangan.</p>
+        </div>
+    </section>
+
+    <!-- S6: SENTIMENT & MACRO -->
+    <section class="grid-2col">
+        <div class="card" style="display: flex; flex-direction: column; align-items: center;">
+            <h2 style="align-self: flex-start;">News Sentiment</h2>
+            <div style="width: 180px; height: 180px;">
+                <canvas id="sentimentChart" role="img" aria-label="Donut chart sentimen berita: 100% Netral"></canvas>
+            </div>
+            <p style="margin-top: 10px; font-weight: bold;">100% NEUTRAL</p>
+        </div>
+        <div class="card">
+            <h2>Macro Snapshots</h2>
+            <div class="macro-grid">
+                <div class="macro-box">
+                    <div class="macro-label">BI Rate</div>
+                    <div class="macro-val">4.75%</div>
+                </div>
+                <div class="macro-box">
+                    <div class="macro-label">DXY Index</div>
+                    <div class="macro-val" style="color: var(--red);">105.86</div>
+                </div>
+                <div class="macro-box">
+                    <div class="macro-label">30D High</div>
+                    <div class="macro-val">18,417</div>
+                </div>
+                <div class="macro-box">
+                    <div class="macro-label">30D Low</div>
+                    <div class="macro-val">18,222</div>
+                </div>
+                <div class="macro-box">
+                    <div class="macro-label">Avg 30D</div>
+                    <div class="macro-val">18,337.9</div>
+                </div>
+                <div class="macro-box">
+                    <div class="macro-label">ATR 14D</div>
+                    <div class="macro-val">±20.89</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- S7: TELEGRAM PREVIEW -->
+    <section class="telegram-box">
+        <p>🚨 <b>USD/IDR Intelligence Radar - 14 Dec 2026</b></p>
+        <p>💵 Spot: 18,400.0 (+0.14%) | DXY: 105.86 (+0.33%)</p>
+        <p>📈 Trend: <b>UPTREND</b> (Price &gt; 20D MA 18,346)</p>
+        <p>🛡️ BI Watch: Intervention active as rate nears 18,400.</p>
+        <p>📉 Volatility: LOW (ATR 20.89), but pressure mounting.</p>
+        <p>💬 Sentiment: 100% Neutral. Market awaiting fresh catalysts.</p>
+    </section>
+</main>
+
+<footer>
+    <div>Source: frankfurter.app, Bank Indonesia, BCA, News Aggregator</div>
+    <div>Generated: 2026-12-14 22:08:15 WIB · Pre-Market Intelligence Unit</div>
+</footer>
+
+<script>
+    const ctxPrice = document.getElementById('priceChart').getContext('2d');
+    new Chart(ctxPrice, {
+        type: 'line',
+        data: {
+            labels: ["11-13", "11-16", "11-17", "11-18", "11-19", "11-20", "11-23", "11-24", "11-25", "11-26", "11-27", "11-30", "12-01", "12-02", "12-03", "12-04", "12-07", "12-08", "12-09", "12-10", "12-11", "12-14"],
+            datasets: [
+                {
+                    label: 'USD/IDR Close',
+                    data: [18245, 18259, 18271, 18254, 18261, 18263, 18222, 18229, 18341, 18394, 18378, 18395, 18361, 18412, 18405, 18407, 18375, 18398, 18375, 18382, 18391, 18417],
+                    borderColor: '#00f2ff',
+                    backgroundColor: 'rgba(0, 242, 255, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 2,
+                    pointRadius: 3
+                },
+                {
+                    label: '5D MA',
+                    data: [null, null, null, null, 18258.0, 18261.6, 18254.2, 18245.8, 18263.2, 18289.8, 18312.8, 18347.4, 18373.8, 18388.0, 18390.2, 18396.0, 18392.0, 18399.4, 18392.0, 18387.4, 18384.2, 18392.6],
+                    borderColor: '#ff9f1c',
+                    borderDash: [5, 5],
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                },
+                {
+                    label: '20D MA',
+                    data: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 18331.35, 18338.65, 18346.55],
+                    borderColor: '#ff4d4d',
+                    borderDash: [2, 2],
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#8a9bb0', font: { family: 'DM Mono' } } } },
+            scales: {
+                y: { 
+                    min: 18200, max: 18450,
+                    grid: { color: '#1a2332' },
+                    ticks: { color: '#8a9bb0', font: { family: 'DM Mono' } }
+                },
+                x: { 
+                    grid: { display: false },
+                    ticks: { color: '#8a9bb0', font: { family: 'DM Mono' } }
+                }
+            }
+        }
+    });
+
+    const ctxSignal = document.getElementById('signalChart').getContext('2d');
+    new Chart(ctxSignal, {
+        type: 'bar',
+        data: {
+            labels: ['DXY', 'Trend', 'News', 'ATR', 'BI Rate', 'Spread'],
+            datasets: [{
+                data: [85, 90, 50, 20, 10, 45],
+                backgroundColor: ['#ff4d4d', '#ff4d4d', '#8a9bb0', '#2ec4b6', '#2ec4b6', '#ff9f1c']
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { max: 100, grid: { color: '#1a2332' }, ticks: { display: false } },
+                y: { grid: { display: false }, ticks: { color: '#e0e6ed', font: { family: 'DM Mono' } } }
+            }
+        }
+    });
+
+    const ctxSent = document.getElementById('sentimentChart').getContext('2d');
+    new Chart(ctxSent, {
+        type: 'doughnut',
+        data: {
+            labels: ['Bearish IDR', 'Bullish IDR', 'Neutral'],
+            datasets: [{
+                data: [0, 0, 100],
+                backgroundColor: ['#ff4d4d', '#2ec4b6', '#333'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            cutout: '70%'
+        }
+    });
+</script>
+</body>
+</html>
